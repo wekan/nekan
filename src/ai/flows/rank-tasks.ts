@@ -9,6 +9,7 @@
  */
 
 import {ai} from '@/ai/genkit';
+import {assertRankingInput} from '@/ai/ranking-input';
 import {z} from 'genkit';
 
 const RankTasksInputSchema = z.object({
@@ -32,6 +33,7 @@ const RankTasksOutputSchema = z.array(
 export type RankTasksOutput = z.infer<typeof RankTasksOutputSchema>;
 
 export async function rankTasks(input: RankTasksInput): Promise<RankTasksOutput> {
+  assertRankingInput(input?.tasks);
   return rankTasksFlow(input);
 }
 
