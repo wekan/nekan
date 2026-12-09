@@ -8,9 +8,9 @@
  * - RankTasksOutput - The return type for the rankTasks function.
  */
 
-import {ai} from '@/ai/genkit';
-import {assertRankingInput} from '@/ai/ranking-input';
-import {z} from 'genkit';
+import { generateJson } from '../gemini.ts';
+import { assertRankingInput } from '../ranking-input.ts';
+import { z } from 'zod';
 
 const RankTasksInputSchema = z.object({
   tasks: z.array(
@@ -34,39 +34,12 @@ export type RankTasksOutput = z.infer<typeof RankTasksOutputSchema>;
 
 export async function rankTasks(input: RankTasksInput): Promise<RankTasksOutput> {
   assertRankingInput(input?.tasks);
-  return rankTasksFlow(input);
+  const { tasks } = RankTasksInputSchema.parse(input);
+  return generateJson(
+    `Rank these tasks by importance and urgency. Give earlier deadlines and detailed descriptions higher priority.
+Return the same IDs, with a numeric rank (lower is higher priority) and a short reason for each task.
+
+${JSON.stringify(tasks)}`,
+    RankTasksOutputSchema,
+  );
 }
-
-const rankTasksPrompt = ai.definePrompt({
-  name: 'rankTasksPrompt',
-  input: {schema: RankTasksInputSchema},
-  output: {schema: RankTasksOutputSchema},
-  prompt: `You are an AI task ranker. You will be provided with a list of tasks, their descriptions, and their deadlines.
-
-  Rank the tasks based on their importance and urgency. Tasks with earlier deadlines and more detailed descriptions should be ranked higher.
-
-  Here are the tasks:
-  {{#each tasks}}
-  - Task ID: {{this.id}}
-    Description: {{this.description}}
-    Deadline: {{this.deadline}}
-  {{/each}}
-
-  Return a JSON array of tasks with their ranks and reasons for the assigned rank.
-  The tasks in the output MUST have the same task IDs as the input tasks.
-  The rank should be a number, with lower numbers indicating higher priority.
-  The reason should be a short explanation of why the task was ranked as such.
-  `,
-});
-
-const rankTasksFlow = ai.defineFlow(
-  {
-    name: 'rankTasksFlow',
-    inputSchema: RankTasksInputSchema,
-    outputSchema: RankTasksOutputSchema,
-  },
-  async input => {
-    const {output} = await rankTasksPrompt(input);
-    return output!;
-  }
-);
